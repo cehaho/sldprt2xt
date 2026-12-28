@@ -2,6 +2,11 @@
 
 # sldprt2xt
 
+> **This project continues in [OpenSW](https://github.com/cehaho/OpenSW).**
+> 1.2.1 is the last version of sldprt2xt. OpenSW also writes the `.x_t`,
+> plus STEP, and it reads assemblies and drawings. You can
+> [try it in your browser](https://cehaho.github.io/OpenSW/).
+
 Gets the geometry out of a SolidWorks file. Without SolidWorks.
 
 `part.SLDPRT` → `part.x_t`, a Parasolid file.
@@ -101,9 +106,8 @@ chain needs STEP, and producing STEP is a different job — rebuilding the
 geometry in a kernel rather than transcribing it — which this tool
 deliberately does not do.
 
-That other job is being worked on separately and is not released yet. When it
-is, expect it to say body by body what it managed — because a rebuild is not a
-transcription, and only one of the two can be checked against the file.
+[OpenSW](https://github.com/cehaho/OpenSW) does that other job: it writes STEP
+as well as `.x_t`.
 
 ## What it works on
 

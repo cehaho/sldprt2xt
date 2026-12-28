@@ -2,6 +2,11 @@
 
 # sldprt2xt
 
+> **Ce projet continue dans [OpenSW](https://github.com/cehaho/OpenSW).**
+> La 1.2.1 est la dernière version de sldprt2xt. OpenSW écrit aussi le `.x_t`,
+> plus du STEP, et il lit les assemblages et les mises en plan. On peut
+> [l'essayer dans le navigateur](https://cehaho.github.io/OpenSW/).
+
 Sort la géométrie d'un fichier SolidWorks. Sans SolidWorks.
 
 `piece.SLDPRT` → `piece.x_t`, un fichier Parasolid.
@@ -102,10 +107,8 @@ Pour la chaîne libre, il faut du STEP, et produire du STEP est un autre
 métier — reconstruire la géométrie dans un noyau, pas la recopier — que cet
 outil ne fait volontairement pas.
 
-Cet autre métier fait l'objet d'un travail à part, pas encore publié. Le jour
-où il le sera, attendez-vous à ce qu'il dise corps par corps ce qu'il a réussi
-— parce qu'une reconstruction n'est pas une transcription, et que des deux,
-une seule se vérifie contre le fichier.
+[OpenSW](https://github.com/cehaho/OpenSW) fait cet autre travail : il écrit
+du STEP en plus du `.x_t`.
 
 ## Ça marche sur quoi
 
