@@ -998,15 +998,49 @@ class _Chains:
         return 0
 
     def applied(self, nodes: list[Node]) -> list[Node]:
-        out = []
-        for node in nodes:
+        """The nodes with their changes, **the ones just added included**.
+
+        A chain is closed after the fact: the attribute is added, then its
+        index goes into the ``next_of_type`` of the previous one, which was
+        itself just added. Returning the added nodes as they were born lost
+        that link in silence, and every forward link of the chain was zero.
+        """
+
+        def with_changes(node: Node) -> Node:
             change = self.changed.get(node.index)
-            if change:
-                values = dict(node.values)
-                values.update(change)
-                node = rebuild(node, values)
-            out.append(node)
-        return out + self.born
+            if not change:
+                return node
+            values = dict(node.values)
+            values.update(change)
+            return rebuild(node, values)
+
+        return [with_changes(node) for node in nodes] + [
+            with_changes(node) for node in self.born
+        ]
+
+
+def _existing_chain(chains: _Chains, body: Node, definition: int) -> int:
+    """The head of the chain *body* already keeps for *definition*, or 0.
+
+    A definition has **one** chain per body, named in the body's list. Opening
+    a second one beside it is what Parasolid calls a corrupt data structure.
+    """
+    listing = chains.value(body.index, "attribute_chains")
+    if not isinstance(listing, int) or listing not in chains.by_index:
+        return 0
+    block = chains.value(listing, "list_block")
+    while isinstance(block, int) and block in chains.by_index:
+        entries = list(chains.value(block, "entries") or [])
+        used = chains.value(block, "n_entries") or 0
+        for head in entries[:used]:
+            if (
+                isinstance(head, int)
+                and head in chains.by_index
+                and chains.value(head, "definition") == definition
+            ):
+                return head
+        block = chains.value(block, "next_block")
+    return 0
 
 
 def _note_in_list(chains: _Chains, body: Node, head: int) -> None:
@@ -1333,8 +1367,11 @@ def spread_colours_to_faces(
             chains.set(last, "next", standard)
 
     for body, faces in work:
-        first = 0
-        earlier = 0
+        # Extend the chain the body already keeps for this definition, rather
+        # than open a second one beside it.
+        head = _existing_chain(chains, body, standard)
+        first = head
+        earlier = chains.tail(head, "next_of_type") if head else 0
         for face, paint in faces:
             value_index, attribute_index = chains.free(), chains.free()
             chains.add(
@@ -1377,6 +1414,7 @@ def spread_colours_to_faces(
                 first = attribute_index
             earlier = attribute_index
 
-        _note_in_list(chains, body, first)
+        if not head:
+            _note_in_list(chains, body, first)
 
     return chains.applied(nodes)

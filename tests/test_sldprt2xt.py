@@ -16,9 +16,12 @@ from pathlib import Path
 import pytest
 
 from sldprt2xt import ConversionError, SchemasNotFound, find_folder, to_x_t
+from sldprt2xt.builtin import base_schema
 from sldprt2xt.cli import main, parts_under
 from sldprt2xt.container import detect_container
 from sldprt2xt.convert import _destination, _safe_key
+from sldprt2xt.parasolid import read_text_transmit
+from sldprt2xt.xt.text import parse_nodes as parse_text_nodes
 
 
 def _corpus() -> Path | None:
@@ -30,6 +33,9 @@ def _corpus() -> Path | None:
 
 
 CORPUS = _corpus()
+
+#: Une pièce livrée avec les tests — voir ``tests/files/README.md``.
+CUBE = Path(__file__).parent / "files" / "cube.SLDPRT"
 
 
 def parts() -> list[Path]:
@@ -265,6 +271,59 @@ def test_detect_container_still_names_both_envelopes():
     """La détection sur octets reste appelable seule — et dit ce qu'elle voit."""
     assert detect_container(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 64) == "cfb"
     assert detect_container(b"garbage") == "unknown"
+
+
+def _broken_chains(written: Path) -> list[str]:
+    """Ce que les chaînes d'attributs du fichier écrit ont d'incohérent.
+
+    Chaque corps tient une liste d'une entrée par définition : la tête de la
+    chaîne des attributs de cette espèce. Les liens avant et arrière doivent
+    concorder, et chaque attribut être atteint une fois.
+    """
+    transmit = read_text_transmit(written.read_bytes())
+    body = transmit.data[transmit.body_offset :].decode("latin-1")
+    nodes = parse_text_nodes(body, base_schema(), layouts={})
+    by_index = {node.index: node for node in nodes}
+    faults: list[str] = []
+    reached: set[int] = set()
+    for owner in nodes:
+        listing = by_index.get(owner.values.get("attribute_chains"))
+        if listing is None:
+            continue
+        kinds: set[int] = set()
+        block = by_index.get(listing.values.get("list_block"))
+        while block is not None:
+            for head in block.values["entries"][: block.values["n_entries"]]:
+                kind = by_index[head].values["definition"]
+                if kind in kinds:
+                    faults.append(f"#{owner.index} : deux chaînes pour #{kind}")
+                kinds.add(kind)
+                previous, current = 0, head
+                while current:
+                    node = by_index[current]
+                    if node.values["previous_of_type"] != previous:
+                        faults.append(f"#{current} ne renvoie pas à #{previous}")
+                    if current in reached:
+                        faults.append(f"#{current} atteint deux fois")
+                        break
+                    reached.add(current)
+                    previous, current = current, node.values["next_of_type"]
+            block = by_index.get(block.values.get("next_block"))
+    faults.extend(
+        f"#{node.index} hors de toute chaîne"
+        for node in nodes
+        if node.name == "ATTRIBUTE" and node.index not in reached
+    )
+    return faults
+
+
+def test_attribute_chains_agree_with_themselves(tmp_path: Path):
+    """La couleur portée à chaque face laisse des chaînes bien liées.
+
+    Parasolid déclare corrompu un corps dont une chaîne se contredit, et la
+    1.2.0 en écrivait une ainsi pour ce cube de six faces.
+    """
+    assert _broken_chains(to_x_t(CUBE, tmp_path)) == []
 
 
 # ---------------------------------------------------------------------------
